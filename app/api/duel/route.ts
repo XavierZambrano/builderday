@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { newDuel } from "../../../lib/game";
 import { encodeDuel } from "../../../lib/duel-token";
-import { allow, clientIp, DUELS_PER_HOUR } from "../../../lib/rate-limit";
+import { allow, clientIp, LIMITS, visitorId } from "../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 // POST /api/duel — starts a duel. Body (optional): { playerName }. Returns { duel, token }.
 export async function POST(req: Request) {
-  if (!allow(`duel:${clientIp(req)}`, DUELS_PER_HOUR)) {
+  const vid = await visitorId();
+  if (!allow(`duel:v:${vid}`, LIMITS.duelsPerVisitor) || !allow(`duel:ip:${clientIp(req)}`, LIMITS.duelsPerIp)) {
     return Response.json({ error: "You've started too many duels. Rest your wand and try again in a bit." }, { status: 429 });
   }
   const body = await req.json().catch(() => ({}));

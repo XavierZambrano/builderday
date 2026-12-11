@@ -1,10 +1,18 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 
 // In-memory limits to protect Claude credits. Each serverless instance keeps its own counters,
 // so these are a speed bump, not a wall; Supabase will make them authoritative later.
 const HOUR = 60 * 60 * 1000;
-export const DUELS_PER_HOUR = 5;
-export const CASTS_PER_HOUR = 60;
+// Per visitor (cookie), plus a much higher per-IP ceiling, because everyone at the event
+// shares the venue Wi-Fi's IP. Clearing the cookie only gets you as far as the IP ceiling.
+export const LIMITS = {
+  duelsPerVisitor: 6,
+  castsPerVisitor: 70,
+  duelsPerIp: 120,
+  castsPerIp: 900,
+};
 
 const buckets = new Map<string, number[]>();
 
@@ -38,4 +46,14 @@ export function markTurn(duelId: string, turn: number) {
 
 export function clientIp(req: Request): string {
   return req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+}
+
+/** A random id per browser, kept in an httpOnly cookie. Call only from Route Handlers. */
+export async function visitorId(): Promise<string> {
+  const jar = await cookies();
+  const existing = jar.get("wd_vid")?.value;
+  if (existing && /^[0-9a-f-]{36}$/.test(existing)) return existing;
+  const id = randomUUID();
+  jar.set("wd_vid", id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 30, path: "/" });
+  return id;
 }

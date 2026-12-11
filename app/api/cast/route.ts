@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { affordablePower, endTurn, MAX_SPELL_CHARS, MAX_TURNS, resolveSpell, type CastResponse, type Turn } from "../../../lib/game";
 import { decodeDuel, encodeDuel } from "../../../lib/duel-token";
-import { allow, CASTS_PER_HOUR, clientIp, markTurn, turnPlayed } from "../../../lib/rate-limit";
+import { allow, clientIp, LIMITS, markTurn, turnPlayed, visitorId } from "../../../lib/rate-limit";
 import { judgeTurn, RefereeError } from "../../../lib/referee";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   if (spell.length > MAX_SPELL_CHARS) return fail(`Spells are ${MAX_SPELL_CHARS} characters at most.`, 400);
   if (duel.status !== "active" || duel.turn >= MAX_TURNS) return fail("This duel is over.", 409);
   if (turnPlayed(duel.id, duel.turn)) return fail("That turn was already played.", 409);
-  if (!allow(`cast:${clientIp(req)}`, CASTS_PER_HOUR)) {
+  const vid = await visitorId();
+  if (!allow(`cast:v:${vid}`, LIMITS.castsPerVisitor) || !allow(`cast:ip:${clientIp(req)}`, LIMITS.castsPerIp)) {
     return fail("Your magic is exhausted for now. Come back in a little while.", 429);
   }
 

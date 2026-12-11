@@ -272,3 +272,19 @@ button:disabled { cursor: default; opacity: 0.6; }
   .verdict { top: 132px; }
   .log__verdict { display: none; }
 }
+
+/* ---------- Landing first frame + attract mode ---------- */
+.game--landing .arbiter { top: clamp(14px, 3vh, 30px); width: clamp(52px, 6vw, 76px); }
+.game--landing .landing { padding-top: clamp(100px, 15vh, 150px); }
+.demo-caption {
+  position: absolute; z-index: 6; left: 50%; bottom: calc(24% - 44px); transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.08em; font-size: clamp(13px, 1.5vw, 18px); color: var(--ink);
+  text-shadow: 0 0 14px rgba(139, 92, 246, 0.9), 0 2px 4px #000; animation: card-in-fade 0.4s ease-out;
+}
+@media (max-width: 640px) {
+  .game--landing .landing { padding-top: 84px; }
+  .game--landing .ground { height: 21%; }
+  .game--landing .fighter { bottom: 19%; }
+  .demo-caption { bottom: calc(21% - 40px); }
+  .ground, .fighter { transition: height 0.6s ease, bottom 0.6s ease; }
+}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Wizard, { type WizardState } from "./Wizard";
+import { DEMO_SPELLS } from "./demo-spells";
 import type { EffectsHandle, Point } from "./EffectsLayer";
 import { MAX_HP, MAX_MANA, MAX_SPELL_CHARS, MAX_TURNS, type ArbiterMood, type CastResponse, type Caster, type Duel, type SpellResult, type Turn } from "../../lib/game";
 
@@ -35,6 +36,8 @@ export default function Game() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [spell, setSpell] = useState("");
+  const [fxReady, setFxReady] = useState(false);
+  const [demoName, setDemoName] = useState("");
   const [card, setCard] = useState<Card | null>(null);
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [arbiter, setArbiter] = useState<ArbiterState>({ state: "idle", verdict: "" });
@@ -46,6 +49,7 @@ export default function Game() {
   const floaterId = useRef(0);
   const onFxReady = useCallback((h: EffectsHandle | null) => {
     fx.current = h;
+    setFxReady(!!h);
     // Dev only: lets you test spell effects from the console without calling Claude.
     if (process.env.NODE_ENV !== "production") (window as unknown as { __fx?: EffectsHandle | null }).__fx = h;
   }, []);
@@ -203,6 +207,48 @@ export default function Game() {
     }
   };
 
+  // Attract mode: on the landing view, the wizards trade pre-written spells on a loop (no Claude calls).
+  useEffect(() => {
+    if (phase !== "landing" || !fxReady) return;
+    let stopped = false;
+    (async () => {
+      await wait(900);
+      for (let i = 0; !stopped; i = (i + 1) % DEMO_SPELLS.length) {
+        const { spell: r, mood } = DEMO_SPELLS[i];
+        const me = r.caster;
+        const them = other(me);
+        if (mood) {
+          setArbiter({ state: "judging", verdict: "" });
+          await wait(700);
+          if (stopped) break;
+          setArbiter({ state: mood, verdict: "" });
+        }
+        setDemoName(`${r.visual.glyph} ${r.name}`);
+        setWizard(me, "casting");
+        const p = points(me);
+        await fx.current?.play(r, p.orb, points(them).body, { groundY: points(them).ground, golden: mood === "delighted" });
+        if (stopped) break;
+        if (r.effect === "damage") {
+          setWizard(them, "hit");
+          shake(r.power);
+        }
+        await wait(700);
+        setWizard(me, "idle");
+        setWizard(them, "idle");
+        setArbiter({ state: "idle", verdict: "" });
+        setDemoName("");
+        await wait(900);
+      }
+    })();
+    return () => {
+      stopped = true;
+      setDemoName("");
+      setArbiter({ state: "idle", verdict: "" });
+      setStates({ player: "idle", enemy: "idle" });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, fxReady]);
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     cast(spell);
@@ -212,7 +258,7 @@ export default function Game() {
   const turnLabel = duel ? `Turn ${Math.min(duel.turn + 1, MAX_TURNS)} / ${MAX_TURNS}` : "";
 
   return (
-    <main className="game">
+    <main className={`game game--${phase}`}>
       <div ref={arena} className="arena">
         <div className="sky" />
         <div className="stars stars--far" />
@@ -261,6 +307,12 @@ export default function Game() {
         <div key={card.name} className={`title-card title-card--${card.caster} ${card.power >= 8 ? "title-card--big" : ""} ${card.golden ? "title-card--golden" : ""}`}>
           <div className="title-card__name">{card.name}</div>
           <div className="title-card__line">{card.line}</div>
+        </div>
+      )}
+
+      {phase === "landing" && demoName && (
+        <div key={demoName} className="demo-caption" aria-hidden>
+          {demoName}
         </div>
       )}
 
