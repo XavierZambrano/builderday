@@ -44,7 +44,11 @@ export default function Game() {
   const wiz = { player: useRef<HTMLDivElement>(null), enemy: useRef<HTMLDivElement>(null) };
   const fx = useRef<EffectsHandle | null>(null);
   const floaterId = useRef(0);
-  const onFxReady = useCallback((h: EffectsHandle | null) => (fx.current = h), []);
+  const onFxReady = useCallback((h: EffectsHandle | null) => {
+    fx.current = h;
+    // Dev only: lets you test spell effects from the console without calling Claude.
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __fx?: EffectsHandle | null }).__fx = h;
+  }, []);
 
   const setWizard = (side: Caster, s: WizardState) => setStates((prev) => ({ ...prev, [side]: s }));
 
@@ -64,11 +68,11 @@ export default function Game() {
   };
 
   // Where spells start (the staff orb) and land (the body).
-  const points = (side: Caster): { orb: Point; body: Point } => {
+  const points = (side: Caster): { orb: Point; body: Point; ground: number } => {
     const r = wiz[side].current?.getBoundingClientRect();
-    if (!r) return { orb: { x: 0, y: 0 }, body: { x: 0, y: 0 } };
+    if (!r) return { orb: { x: 0, y: 0 }, body: { x: 0, y: 0 }, ground: 0 };
     const orbX = side === "player" ? r.left + r.width * 0.8 : r.left + r.width * 0.2;
-    return { orb: { x: orbX, y: r.top + r.height * 0.32 }, body: { x: r.left + r.width / 2, y: r.top + r.height * 0.55 } };
+    return { orb: { x: orbX, y: r.top + r.height * 0.32 }, body: { x: r.left + r.width / 2, y: r.top + r.height * 0.55 }, ground: r.bottom };
   };
 
   /** Plays one spell: title card, effect, then hit feedback and the bar change for that spell. */
@@ -96,7 +100,7 @@ export default function Game() {
 
     const from = points(me).orb;
     const to = points(them).body;
-    if (fx.current) await fx.current.play(r, from, to);
+    if (fx.current) await fx.current.play(r, from, to, { groundY: points(them).ground, golden });
     else await wait(800);
 
     setView((v) => {
