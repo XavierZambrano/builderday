@@ -318,7 +318,7 @@ export default function Game() {
 
       {phase === "landing" && (
         <section className="landing">
-          <p className="landing__kicker">A wizard duel refereed by Claude</p>
+          <p className="landing__kicker">Wizard Duel</p>
           <h1 className="landing__title">Cast anything.</h1>
           <p className="landing__sub">In Verbalis, words are magic. The Arbiter decides how much.</p>
           <div className="chips">

@@ -5,7 +5,7 @@ import "./globals.css";
 const display = Cinzel({ subsets: ["latin"], weight: ["700", "900"], variable: "--font-display", display: "swap" });
 const body = Inter({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
-const DESCRIPTION = "Type any spell. The Arbiter decides how real it becomes. A wizard duel where Claude is the judge.";
+const DESCRIPTION = "Type any spell. The Arbiter decides how real it becomes.";
 
 export const metadata = {
   metadataBase: new URL("https://builderday-pearl.vercel.app"),
