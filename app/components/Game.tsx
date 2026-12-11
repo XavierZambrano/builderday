@@ -258,7 +258,7 @@ export default function Game() {
   const turnLabel = duel ? `Turn ${Math.min(duel.turn + 1, MAX_TURNS)} / ${MAX_TURNS}` : "";
 
   return (
-    <main className={`game game--${phase}`}>
+    <main className={`game game--${phase} ${card ? "game--card" : ""}`}>
       <div ref={arena} className="arena">
         <div className="sky" />
         <div className="stars stars--far" />
@@ -267,7 +267,16 @@ export default function Game() {
         <div className="ground" />
 
         <div className={`arbiter arbiter--${arbiter.state}`} aria-hidden>
+          <div className="arbiter__shaft" />
+          <div className="arbiter__halo" />
           <div className="arbiter__rays" />
+          <div className="arbiter__ring" />
+          <div className="arbiter__motes">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
           <div className="arbiter__orb" />
         </div>
 

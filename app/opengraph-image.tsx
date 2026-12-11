@@ -69,19 +69,26 @@ export default async function Image() {
         {/* moon */}
         <div style={{ position: "absolute", right: 90, top: 50, width: 90, height: 90, borderRadius: 90, background: "radial-gradient(circle at 35% 35%, #fffbea, #f5e6b8 55%, #d9c28a)", boxShadow: "0 0 60px 20px rgba(255,240,200,0.2)" }} />
 
-        {/* the Arbiter */}
-        <div style={{ position: "absolute", left: 500, top: -30, width: 200, height: 200, borderRadius: 240, background: "radial-gradient(circle, rgba(255,170,80,0.55) 0%, rgba(255,120,40,0.18) 45%, transparent 70%)" }} />
-        <div style={{ position: "absolute", left: 565, top: 35, width: 70, height: 70, borderRadius: 70, background: "radial-gradient(circle at 40% 38%, #fff6e0 0%, #ffc070 28%, #ff8a3d 58%, #e2571d 100%)", boxShadow: "0 0 40px 12px rgba(255,150,60,0.8)" }} />
+        {/* the Arbiter: halo, rays, ring, motes, orb */}
+        <div style={{ position: "absolute", left: 380, top: -150, width: 440, height: 440, borderRadius: 440, background: "radial-gradient(circle, rgba(255,170,80,0.65) 0%, rgba(255,140,50,0.25) 34%, rgba(255,120,40,0.07) 55%, transparent 70%)" }} />
+        {Array.from({ length: 18 }, (_, i) => (
+          <div key={i} style={{ position: "absolute", left: 598, top: -46, width: 4, height: 240, background: "linear-gradient(180deg, transparent, rgba(255,205,130,0.7) 25%, transparent 44%, transparent 56%, rgba(255,205,130,0.7) 75%, transparent)", transform: `rotate(${i * 20}deg)` }} />
+        ))}
+        <div style={{ position: "absolute", left: 525, top: -1, width: 150, height: 150, borderRadius: 150, border: "2px solid rgba(255,214,150,0.6)", boxShadow: "0 0 20px rgba(255,150,60,0.55), inset 0 0 20px rgba(255,150,60,0.35)" }} />
+        {[[515, 30], [680, 58], [548, 136], [664, 8], [600, -6]].map(([x, y], i) => (
+          <div key={i} style={{ position: "absolute", left: x, top: y, width: 8, height: 8, borderRadius: 8, background: "#fff3d6", boxShadow: "0 0 12px 4px rgba(255,150,60,0.9)" }} />
+        ))}
+        <div style={{ position: "absolute", left: 547, top: 21, width: 106, height: 106, borderRadius: 106, background: "radial-gradient(circle at 40% 36%, #fffaf0 0%, #ffd79a 22%, #ff9a45 52%, #e2571d 82%, #b33a10 100%)", boxShadow: "0 0 40px 12px rgba(255,150,60,0.85), 0 0 120px 40px rgba(255,150,60,0.4)" }} />
 
         {/* ground */}
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 150, background: "linear-gradient(180deg, #1c0f3d 0%, #07041a 100%)" }} />
         <div style={{ position: "absolute", left: 0, right: 0, bottom: 148, height: 4, background: "linear-gradient(90deg, transparent, #c4b5fd, #9be7ff, #c4b5fd, transparent)", boxShadow: "0 0 24px 6px rgba(139,92,246,0.7)" }} />
 
         {/* spell mid-flight: a comet with a glowing trail */}
-        <div style={{ position: "absolute", left: 300, top: 300, width: 560, height: 70, borderRadius: 70, background: "linear-gradient(90deg, transparent, rgba(255,120,30,0.25) 30%, rgba(255,180,70,0.75) 85%, rgba(255,240,200,0.95))", transform: "rotate(-8deg)" }} />
-        <div style={{ position: "absolute", left: 780, top: 255, width: 150, height: 150, borderRadius: 150, background: "radial-gradient(circle, rgba(255,230,160,0.95) 0%, rgba(255,140,40,0.6) 40%, transparent 70%)" }} />
-        <div style={{ position: "absolute", left: 808, top: 272, fontSize: 88, display: "flex", transform: "rotate(90deg)" }}>🔥</div>
-        {[[420, 330], [520, 300], [600, 345], [690, 300], [740, 350]].map(([x, y], i) => (
+        <div style={{ position: "absolute", left: 300, top: 335, width: 560, height: 70, borderRadius: 70, background: "linear-gradient(90deg, transparent, rgba(255,120,30,0.25) 30%, rgba(255,180,70,0.75) 85%, rgba(255,240,200,0.95))", transform: "rotate(-8deg)" }} />
+        <div style={{ position: "absolute", left: 780, top: 290, width: 150, height: 150, borderRadius: 150, background: "radial-gradient(circle, rgba(255,230,160,0.95) 0%, rgba(255,140,40,0.6) 40%, transparent 70%)" }} />
+        <div style={{ position: "absolute", left: 808, top: 307, fontSize: 88, display: "flex", transform: "rotate(90deg)" }}>🔥</div>
+        {[[420, 365], [520, 335], [600, 380], [690, 335], [740, 385]].map(([x, y], i) => (
           <div key={i} style={{ position: "absolute", left: x, top: y, width: 10, height: 10, borderRadius: 10, background: "#ffd166", boxShadow: "0 0 12px 4px rgba(255,180,60,0.9)" }} />
         ))}
 
@@ -90,9 +97,9 @@ export default async function Image() {
         <img src={wizardSvg("enemy")} width={160} height={227} style={{ position: "absolute", right: 110, bottom: 146 }} />
 
         {/* title */}
-        <div style={{ position: "absolute", left: 0, right: 0, top: 118, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 166, display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div style={{ fontSize: 30, letterSpacing: 10, color: "#c4b5fd", textTransform: "uppercase" }}>Wizard Duel</div>
-          <div style={{ fontSize: 92, color: "#ffffff", lineHeight: 1, marginTop: 6, textShadow: "0 0 40px rgba(139,92,246,0.9)" }}>Cast anything.</div>
+          <div style={{ fontSize: 84, color: "#ffffff", lineHeight: 1, marginTop: 6, textShadow: "0 0 40px rgba(139,92,246,0.9)" }}>Cast anything.</div>
         </div>
       </div>
     ),

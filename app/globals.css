@@ -65,7 +65,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 }
 
 /* ---------- Fighters ---------- */
-.fighter { position: absolute; bottom: 24%; width: clamp(110px, 16vw, 200px); display: flex; flex-direction: column; align-items: center; }
+.fighter { position: absolute; bottom: 24%; width: clamp(100px, min(16vw, 22vh), 200px); display: flex; flex-direction: column; align-items: center; }
 .fighter--player { left: clamp(12px, 12vw, 220px); }
 .fighter--enemy { right: clamp(12px, 12vw, 220px); }
 
@@ -140,10 +140,10 @@ button:disabled { cursor: default; opacity: 0.6; }
 @keyframes slam { from { transform: scale(2.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* ---------- Landing ---------- */
-.landing { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: clamp(48px, 10vh, 110px) 16px 0; text-align: center; gap: 14px; background: radial-gradient(ellipse 70% 55% at 50% 30%, rgba(5, 3, 15, 0.55), transparent 75%); }
+.landing { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: clamp(48px, 10vh, 110px) 16px 0; text-align: center; gap: 14px; background: radial-gradient(ellipse 70% 40% at 50% 48%, rgba(5, 3, 15, 0.5), transparent 75%); }
 .landing__kicker { margin: 0; color: var(--muted); letter-spacing: 0.2em; text-transform: uppercase; font-size: 12px; }
 .landing__title {
-  margin: 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(48px, 10vw, 128px); line-height: 1;
+  margin: 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(44px, min(10vw, 12vh), 128px); line-height: 1;
   background: linear-gradient(180deg, #fff 30%, var(--violet-glow) 70%, var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 30px rgba(139, 92, 246, 0.8));
 }
@@ -160,7 +160,7 @@ button:disabled { cursor: default; opacity: 0.6; }
 .btn-primary:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 40px rgba(217, 70, 239, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 
 /* ---------- Duel HUD ---------- */
-.hud-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.hud-top { position: absolute; top: 14px; left: 16px; z-index: 7; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .turn-pill { padding: 5px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--panel-border); color: var(--ink); font-weight: 700; }
 .vs strong { color: var(--ink); }
 
@@ -217,36 +217,86 @@ button:disabled { cursor: default; opacity: 0.6; }
   .floater { animation: none !important; transform: translate(-50%, -40px); }
 }
 
-/* ---------- The Arbiter (minimum version; the animation engine upgrades it) ---------- */
-.arbiter { position: absolute; left: 50%; top: clamp(70px, 13vh, 120px); width: clamp(56px, 7vw, 84px); aspect-ratio: 1; transform: translate(-50%, 0); pointer-events: none; z-index: 1; }
-.arbiter__orb {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(circle at 40% 38%, #fff6e0 0%, #ffc070 28%, #ff8a3d 58%, #e2571d 100%);
-  box-shadow: 0 0 24px 6px rgba(255, 150, 60, 0.75), 0 0 80px 24px rgba(255, 120, 40, 0.35);
-  animation: arbiter-breathe 4s ease-in-out infinite;
+/* ---------- The Arbiter (drawn in CSS so it's in the first frame) ---------- */
+.game { --arb-top: clamp(52px, 8vh, 84px); --arb-size: clamp(104px, 12vw, 160px); --arb-glow: 255, 150, 60; }
+.game--landing { --arb-top: clamp(18px, 3.5vh, 36px); --arb-size: clamp(90px, min(11vw, 15vh), 150px); }
+.arbiter {
+  position: absolute; left: 50%; top: var(--arb-top); width: var(--arb-size); aspect-ratio: 1; transform: translate(-50%, 0); pointer-events: none; z-index: 1;
+  transition: top 0.6s ease, width 0.6s ease, opacity 0.4s ease, transform 0.4s ease;
+}
+.arbiter__halo {
+  position: absolute; inset: -110%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--arb-glow), 0.6) 0%, rgba(var(--arb-glow), 0.24) 30%, rgba(var(--arb-glow), 0.08) 52%, transparent 70%);
+  animation: arbiter-halo 5s ease-in-out infinite; transition: background 0.5s;
+}
+.arbiter__shaft {
+  position: absolute; left: 50%; top: 50%; width: 420%; height: 70vh; transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(var(--arb-glow), 0.16), rgba(var(--arb-glow), 0.05) 55%, transparent);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); filter: blur(6px); opacity: 0.8; animation: arbiter-halo 7s ease-in-out infinite;
 }
 .arbiter__rays {
-  position: absolute; inset: -70%; border-radius: 50%; opacity: 0.55;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 190, 110, 0.55) 0deg 4deg, transparent 4deg 22deg);
-  -webkit-mask: radial-gradient(circle, #000 22%, transparent 68%); mask: radial-gradient(circle, #000 22%, transparent 68%);
-  animation: arbiter-spin 40s linear infinite;
+  position: absolute; inset: -75%; border-radius: 50%; opacity: 0.6;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 200, 120, 0.55) 0deg 3deg, transparent 3deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 24%, transparent 66%); mask: radial-gradient(circle, #000 24%, transparent 66%);
+  animation: arbiter-spin 50s linear infinite;
 }
-@keyframes arbiter-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+.arbiter__ring {
+  position: absolute; inset: -32%; border-radius: 50%;
+  border: 2px dashed rgba(255, 214, 150, 0.55); box-shadow: 0 0 18px rgba(var(--arb-glow), 0.5), inset 0 0 18px rgba(var(--arb-glow), 0.35);
+  animation: arbiter-spin 24s linear infinite reverse;
+}
+.arbiter__ring::after { content: ""; position: absolute; inset: 14%; border-radius: 50%; border: 1px solid rgba(255, 230, 190, 0.35); }
+.arbiter__motes { position: absolute; inset: -48%; animation: arbiter-spin 9s linear infinite; }
+.arbiter__motes i { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #fff3d6; box-shadow: 0 0 10px 3px rgba(var(--arb-glow), 0.9); }
+.arbiter__motes i:nth-child(1) { top: 0; left: 50%; }
+.arbiter__motes i:nth-child(2) { bottom: 12%; left: 6%; width: 5px; height: 5px; }
+.arbiter__motes i:nth-child(3) { bottom: 18%; right: 4%; width: 6px; height: 6px; }
+.arbiter__motes i:nth-child(4) { top: 40%; right: -2%; width: 4px; height: 4px; }
+.arbiter__orb {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 40% 36%, #fffaf0 0%, #ffd79a 22%, #ff9a45 52%, #e2571d 82%, #b33a10 100%);
+  box-shadow: 0 0 30px 8px rgba(var(--arb-glow), 0.85), 0 0 90px 30px rgba(var(--arb-glow), 0.4), inset -10px -14px 30px rgba(140, 30, 0, 0.45), inset 8px 10px 24px rgba(255, 255, 230, 0.5);
+  animation: arbiter-breathe 4s ease-in-out infinite;
+}
+/* its "eye": a slow inner swirl of light */
+.arbiter__orb::after {
+  content: ""; position: absolute; inset: 18%; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 255, 255, 0.55), transparent 30%, rgba(255, 240, 200, 0.4) 50%, transparent 80%, rgba(255, 255, 255, 0.55));
+  filter: blur(4px); mix-blend-mode: screen; animation: arbiter-spin 12s linear infinite;
+}
+@keyframes arbiter-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes arbiter-halo { 0%, 100% { opacity: 0.75; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.06); } }
+.arbiter__shaft { animation-name: arbiter-shaft; }
+@keyframes arbiter-shaft { 0%, 100% { opacity: 0.6; } 50% { opacity: 0.95; } }
 @keyframes arbiter-spin { to { transform: rotate(360deg); } }
-.arbiter--judging .arbiter__orb { animation: arbiter-judge 0.6s ease-in-out infinite alternate; }
-.arbiter--judging .arbiter__rays { opacity: 0.9; animation-duration: 6s; }
-@keyframes arbiter-judge { from { transform: scale(0.95); filter: brightness(1); } to { transform: scale(1.18); filter: brightness(1.5); } }
+
+/* judging: everything speeds up and brightens */
+.arbiter--judging .arbiter__orb { animation: arbiter-judge 0.55s ease-in-out infinite alternate; }
+.arbiter--judging .arbiter__rays { opacity: 1; animation-duration: 5s; }
+.arbiter--judging .arbiter__ring { animation-duration: 3s; border-color: rgba(255, 235, 190, 0.9); }
+.arbiter--judging .arbiter__motes { animation-duration: 1.4s; inset: -30%; transition: inset 0.4s; }
+.arbiter--judging .arbiter__halo { animation-duration: 1.1s; }
+@keyframes arbiter-judge { from { transform: scale(0.95); filter: brightness(1); } to { transform: scale(1.14); filter: brightness(1.45); } }
+
+/* verdict flares by mood */
 .arbiter--delighted .arbiter__orb, .arbiter--neutral .arbiter__orb, .arbiter--bored .arbiter__orb, .arbiter--wrathful .arbiter__orb { animation: arbiter-flare 0.9s ease-out; }
-.arbiter--delighted .arbiter__orb { background: radial-gradient(circle at 40% 38%, #fff, #ffe08a 35%, #ffb020 70%, #e08a00); box-shadow: 0 0 40px 14px rgba(255, 210, 80, 0.9), 0 0 140px 50px rgba(255, 200, 60, 0.45); }
+.arbiter--delighted { --arb-glow: 255, 205, 70; }
+.arbiter--delighted .arbiter__orb { background: radial-gradient(circle at 40% 36%, #fff, #fff0b0 25%, #ffc840 60%, #e08a00); }
 .arbiter--delighted .arbiter__rays { opacity: 1; }
-.arbiter--bored .arbiter__orb { filter: saturate(0.5) brightness(0.85); }
-.arbiter--bored .arbiter__rays { opacity: 0.2; }
-.arbiter--wrathful .arbiter__orb { background: radial-gradient(circle at 40% 38%, #fff, #ffd0d0 25%, #ff4d4d 60%, #a0101a); box-shadow: 0 0 50px 18px rgba(255, 60, 60, 0.9), 0 0 160px 60px rgba(255, 40, 40, 0.4); }
-@keyframes arbiter-flare { 0% { transform: scale(1); } 25% { transform: scale(1.5); filter: brightness(2); } 100% { transform: scale(1); } }
+.arbiter--bored { --arb-glow: 170, 150, 130; }
+.arbiter--bored .arbiter__orb { filter: saturate(0.45) brightness(0.8); }
+.arbiter--bored .arbiter__rays, .arbiter--bored .arbiter__motes { opacity: 0.25; }
+.arbiter--wrathful { --arb-glow: 255, 60, 60; }
+.arbiter--wrathful .arbiter__orb { background: radial-gradient(circle at 40% 36%, #fff, #ffd0d0 22%, #ff4d4d 58%, #a0101a); }
+.arbiter--wrathful .arbiter__ring { border-color: rgba(255, 140, 140, 0.9); animation-duration: 4s; }
+@keyframes arbiter-flare { 0% { transform: scale(1); } 25% { transform: scale(1.4); filter: brightness(2); } 100% { transform: scale(1); } }
+
+/* steps back while a spell's title card is on screen */
+.game--card .arbiter { opacity: 0.4; transform: translate(-50%, -18%) scale(0.75); }
 
 .verdict {
-  position: absolute; z-index: 6; left: 50%; top: calc(clamp(70px, 13vh, 120px) + clamp(56px, 7vw, 84px) + 18px); transform: translateX(-50%);
-  width: min(92vw, 640px); text-align: center; pointer-events: none;
+  position: absolute; z-index: 6; left: 50%; top: calc(var(--arb-top) + var(--arb-size) + 26px); transform: translateX(-50%);
+  width: min(92vw, 520px); text-align: center; pointer-events: none;
   font-family: var(--font-display); font-weight: 700; font-style: italic; font-size: clamp(18px, 2.4vw, 28px); color: #ffe2b8;
   text-shadow: 0 0 18px rgba(255, 140, 50, 0.9), 0 2px 6px #000; animation: card-in 0.5s ease-out;
 }
@@ -268,21 +318,20 @@ button:disabled { cursor: default; opacity: 0.6; }
 .end-screen__verdict { font-family: var(--font-display); font-style: italic; font-size: clamp(18px, 2.4vw, 26px); color: #ffe2b8 !important; text-shadow: 0 0 18px rgba(255, 140, 50, 0.8); }
 
 @media (max-width: 640px) {
-  .arbiter { top: 64px; width: 48px; }
-  .verdict { top: 132px; }
+  .game { --arb-top: 58px; --arb-size: 78px; }
+  .hud-top { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .game--landing { --arb-top: 16px; --arb-size: 84px; }
   .log__verdict { display: none; }
 }
 
 /* ---------- Landing first frame + attract mode ---------- */
-.game--landing .arbiter { top: clamp(14px, 3vh, 30px); width: clamp(52px, 6vw, 76px); }
-.game--landing .landing { padding-top: clamp(100px, 15vh, 150px); }
+.game--landing .landing { padding-top: calc(var(--arb-top) + var(--arb-size) + 28px); }
 .demo-caption {
   position: absolute; z-index: 6; left: 50%; bottom: calc(24% - 44px); transform: translateX(-50%); pointer-events: none; white-space: nowrap;
   font-family: var(--font-display); font-weight: 700; letter-spacing: 0.08em; font-size: clamp(13px, 1.5vw, 18px); color: var(--ink);
   text-shadow: 0 0 14px rgba(139, 92, 246, 0.9), 0 2px 4px #000; animation: card-in-fade 0.4s ease-out;
 }
 @media (max-width: 640px) {
-  .game--landing .landing { padding-top: 84px; }
   .game--landing .ground { height: 21%; }
   .game--landing .fighter { bottom: 19%; }
   .demo-caption { bottom: calc(21% - 40px); }
