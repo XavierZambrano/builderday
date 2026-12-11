@@ -9,13 +9,18 @@ export const MAX_TURNS = 10;
 export const MAX_SPELL_CHARS = 200;
 export const MANA_PER_POWER = 4; // power 1–10 costs 4–40 mana
 
-export const SHAPES = ["projectile", "beam", "rain", "burst", "summon", "shield", "aura", "wave"] as const;
+export const ARBITER_STRIKE = 5; // HP the Arbiter takes from a cheating caster
+
+export const SHAPES =["projectile", "beam", "rain", "burst", "summon", "shield", "aura", "wave"] as const;
 export const PARTICLES = ["sparks", "smoke", "bubbles", "shards", "leaves", "stars"] as const;
 export const EFFECTS = ["damage", "heal", "shield", "stun"] as const;
+export const MOODS = ["delighted", "neutral", "bored", "wrathful"] as const;
 
 export type Shape = (typeof SHAPES)[number];
 export type Particles = (typeof PARTICLES)[number];
 export type Effect = (typeof EFFECTS)[number];
+/** How the Arbiter reacts to the player's spell. `wrathful` = cheating, and triggers the strike. */
+export type ArbiterMood = (typeof MOODS)[number];
 export type Caster = "player" | "enemy";
 export type DuelStatus = "active" | "won" | "lost" | "draw";
 
@@ -49,6 +54,8 @@ export interface SpellResult extends SpellJudgement {
   amount: number;
   /** Damage soaked by the target's shield. */
   blocked: number;
+  /** HP the Arbiter struck from the caster (cheating spells only). */
+  struck: number;
 }
 
 /** Mirrors the future `duels` table, plus a few in-play fields. */
@@ -80,6 +87,8 @@ export interface Turn {
   turn_number: number;
   created_at: string;
   player_spell_text: string;
+  arbiter_verdict: string;
+  arbiter_mood: ArbiterMood;
   player_result: SpellResult;
   enemy_result: SpellResult | null; // null if the player won before the enemy could answer
 }
@@ -90,20 +99,22 @@ export interface CastResponse {
   token: string;
 }
 
+// The rival wizards of the Proving Ground (see Lore in PLAN.md).
 export const ENEMIES = [
-  { name: "Grimbold the Smug", personality: "a pompous court wizard who narrates his own greatness" },
-  { name: "Morwenna Hexbottom", personality: "a cackling swamp witch who loves gross, slimy magic" },
-  { name: "Zyx the Overclocked", personality: "a hyperactive techno-mage who speaks in glitchy bursts" },
-  { name: "Old Man Puddleworth", personality: "a sleepy elder who casts devastating spells by accident" },
-  { name: "Lady Vex", personality: "an icy, theatrical duelist who mocks every spell she faces" },
+  { name: "Grumbold the Mildew Mage", personality: "Grumpy, damp, complains about everything. Spell style: fungus, rot, swamps, rain." },
+  { name: "Lady Vexa Thornwhistle", personality: "Haughty, speaks in rhymes. Spell style: thorns, wind, roses with teeth." },
+  { name: "Professor Quillon Hux", personality: "Pedantic, corrects the apprentice's spell wording. Spell style: equations, arcane geometry, chalk." },
+  { name: "Skrimble", personality: "Chaotic goblin apprentice, overexcited. Spell style: random, explosive, often half-backfires." },
+  { name: "The Hollow Bishop", personality: "Ominous, speaks in riddles. Spell style: shadows, bells, candles, whispers." },
+  { name: "Madame Pyra Flambé", personality: "Theatrical chef. Spell style: fire and food, flaming soufflés, boiling soup." },
 ];
 
-export function newDuel(id: string, playerName = "You"): Duel {
+export function newDuel(id: string, playerName = "Apprentice"): Duel {
   const enemy = ENEMIES[Math.floor(Math.random() * ENEMIES.length)];
   return {
     id,
     created_at: new Date().toISOString(),
-    player_name: playerName.slice(0, 30) || "You",
+    player_name: playerName.slice(0, 30) || "Apprentice",
     enemy_name: enemy.name,
     enemy_personality: enemy.personality,
     player_hp: MAX_HP,
@@ -163,9 +174,18 @@ export function resolveSpell(d: Duel, caster: Caster, judged: SpellJudgement): S
     d[me.stunned] = false;
   }
 
-  // Cheating costs everything and does almost nothing.
-  const cost = j.cheat ? d[me.mana] : power * MANA_PER_POWER;
-  const base = { ...j, power, caster, mana_cost: cost, amount: 0, blocked: 0 };
+  // Law 4, "No one writes the ending": cheating costs all mana, does nothing to the target,
+  // and the Arbiter strikes the caster (never fatally).
+  if (j.cheat) {
+    const cost = d[me.mana];
+    const struck = Math.min(ARBITER_STRIKE, d[me.hp] - 1);
+    d[me.mana] = 0;
+    d[me.hp] -= struck;
+    return { ...j, power: 1, caster, mana_cost: cost, amount: 0, blocked: 0, struck, fizzled: false };
+  }
+
+  const cost = power * MANA_PER_POWER;
+  const base = { ...j, power, caster, mana_cost: cost, amount: 0, blocked: 0, struck: 0 };
 
   if (cost > d[me.mana]) {
     return { ...base, mana_cost: 0, fizzled: true, visual: { ...j.visual, shape: "burst", particles: "smoke", intensity: 1 } };
@@ -184,7 +204,7 @@ export function resolveSpell(d: Duel, caster: Caster, judged: SpellJudgement): S
 
   switch (j.effect) {
     case "damage":
-      hit(j.cheat ? 1 : power * 3);
+      hit(power * 3);
       break;
     case "stun":
       hit(Math.round(power * 1.5));

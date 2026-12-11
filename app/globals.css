@@ -216,3 +216,59 @@ button:disabled { cursor: default; opacity: 0.6; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .floater { animation: none !important; transform: translate(-50%, -40px); }
 }
+
+/* ---------- The Arbiter (minimum version; the animation engine upgrades it) ---------- */
+.arbiter { position: absolute; left: 50%; top: clamp(70px, 13vh, 120px); width: clamp(56px, 7vw, 84px); aspect-ratio: 1; transform: translate(-50%, 0); pointer-events: none; z-index: 1; }
+.arbiter__orb {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fff6e0 0%, #ffc070 28%, #ff8a3d 58%, #e2571d 100%);
+  box-shadow: 0 0 24px 6px rgba(255, 150, 60, 0.75), 0 0 80px 24px rgba(255, 120, 40, 0.35);
+  animation: arbiter-breathe 4s ease-in-out infinite;
+}
+.arbiter__rays {
+  position: absolute; inset: -70%; border-radius: 50%; opacity: 0.55;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 190, 110, 0.55) 0deg 4deg, transparent 4deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 22%, transparent 68%); mask: radial-gradient(circle, #000 22%, transparent 68%);
+  animation: arbiter-spin 40s linear infinite;
+}
+@keyframes arbiter-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes arbiter-spin { to { transform: rotate(360deg); } }
+.arbiter--judging .arbiter__orb { animation: arbiter-judge 0.6s ease-in-out infinite alternate; }
+.arbiter--judging .arbiter__rays { opacity: 0.9; animation-duration: 6s; }
+@keyframes arbiter-judge { from { transform: scale(0.95); filter: brightness(1); } to { transform: scale(1.18); filter: brightness(1.5); } }
+.arbiter--delighted .arbiter__orb, .arbiter--neutral .arbiter__orb, .arbiter--bored .arbiter__orb, .arbiter--wrathful .arbiter__orb { animation: arbiter-flare 0.9s ease-out; }
+.arbiter--delighted .arbiter__orb { background: radial-gradient(circle at 40% 38%, #fff, #ffe08a 35%, #ffb020 70%, #e08a00); box-shadow: 0 0 40px 14px rgba(255, 210, 80, 0.9), 0 0 140px 50px rgba(255, 200, 60, 0.45); }
+.arbiter--delighted .arbiter__rays { opacity: 1; }
+.arbiter--bored .arbiter__orb { filter: saturate(0.5) brightness(0.85); }
+.arbiter--bored .arbiter__rays { opacity: 0.2; }
+.arbiter--wrathful .arbiter__orb { background: radial-gradient(circle at 40% 38%, #fff, #ffd0d0 25%, #ff4d4d 60%, #a0101a); box-shadow: 0 0 50px 18px rgba(255, 60, 60, 0.9), 0 0 160px 60px rgba(255, 40, 40, 0.4); }
+@keyframes arbiter-flare { 0% { transform: scale(1); } 25% { transform: scale(1.5); filter: brightness(2); } 100% { transform: scale(1); } }
+
+.verdict {
+  position: absolute; z-index: 6; left: 50%; top: calc(clamp(70px, 13vh, 120px) + clamp(56px, 7vw, 84px) + 18px); transform: translateX(-50%);
+  width: min(92vw, 640px); text-align: center; pointer-events: none;
+  font-family: var(--font-display); font-weight: 700; font-style: italic; font-size: clamp(18px, 2.4vw, 28px); color: #ffe2b8;
+  text-shadow: 0 0 18px rgba(255, 140, 50, 0.9), 0 2px 6px #000; animation: card-in 0.5s ease-out;
+}
+.verdict--delighted { color: #fff1b0; text-shadow: 0 0 22px rgba(255, 200, 60, 1), 0 2px 6px #000; }
+.verdict--bored { color: #d8cfc4; text-shadow: 0 0 10px rgba(120, 110, 100, 0.8), 0 2px 6px #000; }
+.verdict--wrathful { color: #ffd6d6; text-shadow: 0 0 22px rgba(255, 50, 50, 1), 0 2px 6px #000; }
+
+.title-card--golden .title-card__name { background-image: linear-gradient(180deg, #fff 15%, #ffd166 60%, #ffb020); filter: drop-shadow(0 0 22px rgba(255, 190, 50, 1)); }
+
+/* The Arbiter's strike on a cheating caster */
+.strike {
+  position: absolute; z-index: 6; left: 50%; bottom: 10%; width: 46px; height: 140vh; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 220, 160, 0.6) 30%, #fff 50%, rgba(255, 220, 160, 0.6) 70%, transparent);
+  box-shadow: 0 0 40px 16px rgba(255, 170, 80, 0.8); animation: strike 1.4s ease-out forwards; transform-origin: 50% 100%;
+}
+@keyframes strike { 0% { opacity: 0; transform: translateX(-50%) scaleX(0.2); } 8% { opacity: 1; transform: translateX(-50%) scaleX(1.4); } 30% { opacity: 1; transform: translateX(-50%) scaleX(1); } 100% { opacity: 0; transform: translateX(-50%) scaleX(0.6); } }
+
+.log__verdict { font-style: italic; color: #ffcf99; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.end-screen__verdict { font-family: var(--font-display); font-style: italic; font-size: clamp(18px, 2.4vw, 26px); color: #ffe2b8 !important; text-shadow: 0 0 18px rgba(255, 140, 50, 0.8); }
+
+@media (max-width: 640px) {
+  .arbiter { top: 64px; width: 48px; }
+  .verdict { top: 132px; }
+  .log__verdict { display: none; }
+}

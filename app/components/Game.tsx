@@ -4,7 +4,7 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Wizard, { type WizardState } from "./Wizard";
 import type { EffectsHandle, Point } from "./EffectsLayer";
-import { MAX_HP, MAX_MANA, MAX_SPELL_CHARS, MAX_TURNS, type CastResponse, type Caster, type Duel, type SpellResult, type Turn } from "../../lib/game";
+import { MAX_HP, MAX_MANA, MAX_SPELL_CHARS, MAX_TURNS, type ArbiterMood, type CastResponse, type Caster, type Duel, type SpellResult, type Turn } from "../../lib/game";
 
 // PixiJS reads `window`, so the effects layer loads only in the browser, after the page appears.
 const EffectsLayer = dynamic(() => import("./EffectsLayer"), { ssr: false });
@@ -17,7 +17,8 @@ const EXAMPLES = [
 
 type View = Pick<Duel, "player_hp" | "player_mana" | "enemy_hp" | "enemy_mana" | "player_shield" | "enemy_shield">;
 type Floater = { id: number; side: Caster; text: string; kind: "dmg" | "heal" | "shield" | "info" };
-type Card = { name: string; line: string; caster: Caster; power: number };
+type Card = { name: string; line: string; caster: Caster; power: number; golden: boolean };
+type ArbiterState = { state: "idle" | "judging" | ArbiterMood; verdict: string };
 
 const START_VIEW: View = { player_hp: MAX_HP, player_mana: MAX_MANA, enemy_hp: MAX_HP, enemy_mana: MAX_MANA, player_shield: 0, enemy_shield: 0 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +37,8 @@ export default function Game() {
   const [spell, setSpell] = useState("");
   const [card, setCard] = useState<Card | null>(null);
   const [floaters, setFloaters] = useState<Floater[]>([]);
+  const [arbiter, setArbiter] = useState<ArbiterState>({ state: "idle", verdict: "" });
+  const [strike, setStrike] = useState<Caster | null>(null);
 
   const arena = useRef<HTMLDivElement>(null);
   const wiz = { player: useRef<HTMLDivElement>(null), enemy: useRef<HTMLDivElement>(null) };
@@ -69,11 +72,27 @@ export default function Game() {
   };
 
   /** Plays one spell: title card, effect, then hit feedback and the bar change for that spell. */
-  const playSpell = async (r: SpellResult) => {
+  const playSpell = async (r: SpellResult, golden = false) => {
     const me = r.caster;
     const them = other(me);
     setWizard(me, "casting");
-    setCard({ name: r.fizzled ? `${r.name}… fizzled` : r.name, line: r.fizzled ? r.fizzle_line : r.narration, caster: me, power: r.power });
+    setCard({ name: r.fizzled ? `${r.name}… fizzled` : r.name, line: r.fizzled ? r.fizzle_line : r.narration, caster: me, power: r.fizzled ? 1 : r.power, golden: golden && !r.fizzled });
+
+    // Law 4: a cheating spell never leaves the caster's hands. The Arbiter strikes them instead.
+    if (r.struck > 0 || r.cheat) {
+      await wait(500);
+      setStrike(me);
+      setWizard(me, "hit");
+      shake(9);
+      setView((v) => ({ ...v, [`${me}_mana`]: Math.max(0, v[`${me}_mana`] - r.mana_cost), [`${me}_hp`]: Math.max(0, v[`${me}_hp`] - r.struck) }));
+      if (r.struck > 0) float(me, `-${r.struck} ⚡`, "dmg");
+      await wait(1600);
+      setStrike(null);
+      setWizard(me, "idle");
+      setCard(null);
+      await wait(150);
+      return;
+    }
 
     const from = points(me).orb;
     const to = points(them).body;
@@ -118,6 +137,7 @@ export default function Game() {
     setError("");
     setSpell("");
     setWizard("player", "charging");
+    setArbiter({ state: "judging", verdict: "" });
     try {
       const res = await fetch("/api/cast", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: tok, spell: words }) });
       const data = await res.json();
@@ -125,12 +145,18 @@ export default function Game() {
         setError(data.error ?? "The magic sputtered. Try again.");
         setSpell(words);
         setWizard("player", "idle");
+        setArbiter({ state: "idle", verdict: "" });
         return;
       }
       const { duel: next, turn, token: nextToken } = data as CastResponse;
       setToken(nextToken);
       setWizard("player", "idle");
-      await playSpell(turn.player_result);
+      // The Arbiter's verdict comes first, then the spells.
+      setArbiter({ state: turn.arbiter_mood, verdict: turn.arbiter_verdict });
+      await wait(1900);
+      setArbiter((a) => ({ ...a, verdict: "" }));
+      await playSpell(turn.player_result, turn.arbiter_mood === "delighted");
+      setArbiter({ state: "idle", verdict: "" });
       if (turn.enemy_result) await playSpell(turn.enemy_result);
       setView(next); // includes end-of-turn mana regen
       setDuel(next);
@@ -141,6 +167,7 @@ export default function Game() {
       setError("Lost contact with the arcane realm. Check your connection and try again.");
       setSpell(words);
       setWizard("player", "idle");
+      setArbiter({ state: "idle", verdict: "" });
     } finally {
       setBusy(false);
     }
@@ -189,6 +216,11 @@ export default function Game() {
         <div className="moon" />
         <div className="ground" />
 
+        <div className={`arbiter arbiter--${arbiter.state}`} aria-hidden>
+          <div className="arbiter__rays" />
+          <div className="arbiter__orb" />
+        </div>
+
         {(["player", "enemy"] as const).map((side) => (
           <div key={side} className={`fighter fighter--${side}`}>
             {phase === "duel" && duel && (
@@ -200,6 +232,7 @@ export default function Game() {
                 side={side}
               />
             )}
+            {strike === side && <div className="strike" aria-hidden />}
             <Wizard side={side} state={states[side]} ref={wiz[side]} />
             {floaters
               .filter((f) => f.side === side)
@@ -214,8 +247,14 @@ export default function Game() {
 
       <EffectsLayer onReady={onFxReady} />
 
+      {arbiter.verdict && (
+        <div key={arbiter.verdict} className={`verdict verdict--${arbiter.state}`} role="status">
+          {arbiter.verdict}
+        </div>
+      )}
+
       {card && (
-        <div key={card.name} className={`title-card title-card--${card.caster} ${card.power >= 8 ? "title-card--big" : ""}`}>
+        <div key={card.name} className={`title-card title-card--${card.caster} ${card.power >= 8 ? "title-card--big" : ""} ${card.golden ? "title-card--golden" : ""}`}>
           <div className="title-card__name">{card.name}</div>
           <div className="title-card__line">{card.line}</div>
         </div>
@@ -225,7 +264,7 @@ export default function Game() {
         <section className="landing">
           <p className="landing__kicker">A wizard duel refereed by Claude</p>
           <h1 className="landing__title">Cast anything.</h1>
-          <p className="landing__sub">Type any spell in plain words. The referee decides what it does, and the arena brings it to life.</p>
+          <p className="landing__sub">In Verbalis, words are magic. The Arbiter decides how much.</p>
           <div className="chips">
             {EXAMPLES.map((ex) => (
               <button key={ex.text} className="chip" disabled={busy} onClick={() => startDuel(ex.text)}>
@@ -253,6 +292,7 @@ export default function Game() {
             <ol className="log" aria-label="Battle log">
               {log.slice(0, 6).map((t) => (
                 <li key={t.id}>
+                  <div className="log__verdict">“{t.arbiter_verdict}”</div>
                   <LogLine r={t.player_result} who="You" />
                   {t.enemy_result && <LogLine r={t.enemy_result} who="Foe" />}
                 </li>
@@ -290,13 +330,18 @@ export default function Game() {
               <h2 className={`end-screen__title end-screen__title--${duel.status}`}>
                 {duel.status === "won" ? "Victory!" : duel.status === "lost" ? "Defeated…" : "A draw!"}
               </h2>
-              <p>
+              <p className="end-screen__verdict">
                 {duel.status === "won"
-                  ? `${duel.enemy_name} has been magicked into oblivion.`
+                  ? "“Your words have weight. They will be remembered.”"
                   : duel.status === "lost"
-                    ? `${duel.enemy_name} wins this round. Your spells were valiant.`
-                    : "Both wizards stand, exhausted and slightly singed."}
+                    ? "“Rest, apprentice. Speak better next time.”"
+                    : "“Neither of you bored the Arbiter entirely. That will do.”"}
               </p>
+              {duel.status === "won" && bestSpell(log) && (
+                <p>
+                  <strong>{bestSpell(log)}</strong> has been written into the Grand Grimoire.
+                </p>
+              )}
               <button className="btn-primary" onClick={() => startDuel()} disabled={busy}>
                 Duel again
               </button>
@@ -307,6 +352,13 @@ export default function Game() {
       )}
     </main>
   );
+}
+
+/** The apprentice's strongest landed spell, for the Grand Grimoire line. */
+function bestSpell(log: Turn[]): string | null {
+  const landed = log.map((t) => t.player_result).filter((r) => !r.fizzled && !r.cheat);
+  if (!landed.length) return null;
+  return landed.reduce((a, b) => (b.power > a.power ? b : a)).name;
 }
 
 function Bars({ name, hp, mana, shield, side }: { name: string; hp: number; mana: number; shield: number; side: Caster }) {
@@ -329,7 +381,9 @@ function Bars({ name, hp, mana, shield, side }: { name: string; hp: number; mana
 }
 
 function LogLine({ r, who }: { r: SpellResult; who: string }) {
-  const outcome = r.fizzled
+  const outcome = r.cheat
+    ? `⚡ struck -${r.struck}`
+    : r.fizzled
     ? "fizzled"
     : r.effect === "heal"
       ? `+${r.amount} HP`

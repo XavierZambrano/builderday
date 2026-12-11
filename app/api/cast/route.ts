@@ -53,6 +53,8 @@ export async function POST(req: Request) {
     turn_number: turnNumber,
     created_at: new Date().toISOString(),
     player_spell_text: spell,
+    arbiter_verdict: ruling.verdict,
+    arbiter_mood: ruling.mood,
     player_result: playerResult,
     enemy_result: enemyResult,
   };
