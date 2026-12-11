@@ -1,0 +1,346 @@
+"use client";
+
+import { useCallback, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
+import Wizard, { type WizardState } from "./Wizard";
+import type { EffectsHandle, Point } from "./EffectsLayer";
+import { MAX_HP, MAX_MANA, MAX_SPELL_CHARS, MAX_TURNS, type CastResponse, type Caster, type Duel, type SpellResult, type Turn } from "../../lib/game";
+
+// PixiJS reads `window`, so the effects layer loads only in the browser, after the page appears.
+const EffectsLayer = dynamic(() => import("./EffectsLayer"), { ssr: false });
+
+const EXAMPLES = [
+  { icon: "🐝", text: "A swarm of burning bees that chase him" },
+  { icon: "🌊", text: "A tidal wave of hot tomato soup" },
+  { icon: "⚡", text: "Lightning that tells bad jokes on impact" },
+];
+
+type View = Pick<Duel, "player_hp" | "player_mana" | "enemy_hp" | "enemy_mana" | "player_shield" | "enemy_shield">;
+type Floater = { id: number; side: Caster; text: string; kind: "dmg" | "heal" | "shield" | "info" };
+type Card = { name: string; line: string; caster: Caster; power: number };
+
+const START_VIEW: View = { player_hp: MAX_HP, player_mana: MAX_MANA, enemy_hp: MAX_HP, enemy_mana: MAX_MANA, player_shield: 0, enemy_shield: 0 };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const other = (c: Caster): Caster => (c === "player" ? "enemy" : "player");
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export default function Game() {
+  const [phase, setPhase] = useState<"landing" | "duel">("landing");
+  const [duel, setDuel] = useState<Duel | null>(null);
+  const [token, setToken] = useState("");
+  const [view, setView] = useState<View>(START_VIEW);
+  const [states, setStates] = useState<Record<Caster, WizardState>>({ player: "idle", enemy: "idle" });
+  const [log, setLog] = useState<Turn[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [spell, setSpell] = useState("");
+  const [card, setCard] = useState<Card | null>(null);
+  const [floaters, setFloaters] = useState<Floater[]>([]);
+
+  const arena = useRef<HTMLDivElement>(null);
+  const wiz = { player: useRef<HTMLDivElement>(null), enemy: useRef<HTMLDivElement>(null) };
+  const fx = useRef<EffectsHandle | null>(null);
+  const floaterId = useRef(0);
+  const onFxReady = useCallback((h: EffectsHandle | null) => (fx.current = h), []);
+
+  const setWizard = (side: Caster, s: WizardState) => setStates((prev) => ({ ...prev, [side]: s }));
+
+  const float = (side: Caster, text: string, kind: Floater["kind"]) => {
+    const id = ++floaterId.current;
+    setFloaters((f) => [...f, { id, side, text, kind }]);
+    setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 1600);
+  };
+
+  const shake = (power: number) => {
+    if (!arena.current || reducedMotion()) return;
+    const d = 2 + power * 1.6;
+    arena.current.animate(
+      [0, 1, 2, 3, 4, 5].map((i) => ({ transform: i === 5 ? "none" : `translate(${(Math.random() - 0.5) * d * 2}px, ${(Math.random() - 0.5) * d}px)` })),
+      { duration: 120 + power * 30, easing: "ease-out" },
+    );
+  };
+
+  // Where spells start (the staff orb) and land (the body).
+  const points = (side: Caster): { orb: Point; body: Point } => {
+    const r = wiz[side].current?.getBoundingClientRect();
+    if (!r) return { orb: { x: 0, y: 0 }, body: { x: 0, y: 0 } };
+    const orbX = side === "player" ? r.left + r.width * 0.8 : r.left + r.width * 0.2;
+    return { orb: { x: orbX, y: r.top + r.height * 0.32 }, body: { x: r.left + r.width / 2, y: r.top + r.height * 0.55 } };
+  };
+
+  /** Plays one spell: title card, effect, then hit feedback and the bar change for that spell. */
+  const playSpell = async (r: SpellResult) => {
+    const me = r.caster;
+    const them = other(me);
+    setWizard(me, "casting");
+    setCard({ name: r.fizzled ? `${r.name}… fizzled` : r.name, line: r.fizzled ? r.fizzle_line : r.narration, caster: me, power: r.power });
+
+    const from = points(me).orb;
+    const to = points(them).body;
+    if (fx.current) await fx.current.play(r, from, to);
+    else await wait(800);
+
+    setView((v) => {
+      const n = { ...v };
+      n[`${me}_mana`] = Math.max(0, v[`${me}_mana`] - r.mana_cost);
+      if (r.fizzled) return n;
+      if (r.effect === "damage" || r.effect === "stun") {
+        n[`${them}_hp`] = Math.max(0, v[`${them}_hp`] - r.amount);
+        n[`${them}_shield`] = Math.max(0, v[`${them}_shield`] - r.blocked);
+      } else if (r.effect === "heal") n[`${me}_hp`] = Math.min(MAX_HP, v[`${me}_hp`] + r.amount);
+      else if (r.effect === "shield") n[`${me}_shield`] = v[`${me}_shield`] + r.amount;
+      return n;
+    });
+
+    if (r.fizzled) float(me, "fizzle…", "info");
+    else if (r.effect === "damage" || r.effect === "stun") {
+      if (r.amount > 0) {
+        setWizard(them, "hit");
+        float(them, `-${r.amount}`, "dmg");
+        shake(r.power);
+      }
+      if (r.blocked > 0) float(them, `🛡 ${r.blocked} blocked`, "shield");
+      if (r.effect === "stun") float(them, "stunned!", "info");
+    } else if (r.effect === "heal") float(me, `+${r.amount}`, "heal");
+    else if (r.effect === "shield") float(me, `🛡 +${r.amount}`, "shield");
+
+    await wait(r.power >= 8 ? 1500 : 1100);
+    setWizard(me, "idle");
+    setWizard(them, "idle");
+    setCard(null);
+    await wait(150);
+  };
+
+  const cast = async (text: string, tok = token) => {
+    const words = text.trim();
+    if (!words || busy || !tok) return;
+    setBusy(true);
+    setError("");
+    setSpell("");
+    setWizard("player", "charging");
+    try {
+      const res = await fetch("/api/cast", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: tok, spell: words }) });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "The magic sputtered. Try again.");
+        setSpell(words);
+        setWizard("player", "idle");
+        return;
+      }
+      const { duel: next, turn, token: nextToken } = data as CastResponse;
+      setToken(nextToken);
+      setWizard("player", "idle");
+      await playSpell(turn.player_result);
+      if (turn.enemy_result) await playSpell(turn.enemy_result);
+      setView(next); // includes end-of-turn mana regen
+      setDuel(next);
+      setLog((l) => [turn, ...l]);
+      if (next.status === "won") setWizard("enemy", "defeated");
+      if (next.status === "lost") setWizard("player", "defeated");
+    } catch {
+      setError("Lost contact with the arcane realm. Check your connection and try again.");
+      setSpell(words);
+      setWizard("player", "idle");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startDuel = async (firstSpell?: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/duel", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Couldn't start a duel. Try again.");
+        return;
+      }
+      setDuel(data.duel);
+      setToken(data.token);
+      setView(data.duel);
+      setLog([]);
+      setStates({ player: "idle", enemy: "idle" });
+      setPhase("duel");
+      setBusy(false);
+      if (firstSpell) await cast(firstSpell, data.token);
+    } catch {
+      setError("Couldn't reach the arena. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    cast(spell);
+  };
+
+  const over = duel && duel.status !== "active" && !busy;
+  const turnLabel = duel ? `Turn ${Math.min(duel.turn + 1, MAX_TURNS)} / ${MAX_TURNS}` : "";
+
+  return (
+    <main className="game">
+      <div ref={arena} className="arena">
+        <div className="sky" />
+        <div className="stars stars--far" />
+        <div className="stars stars--near" />
+        <div className="moon" />
+        <div className="ground" />
+
+        {(["player", "enemy"] as const).map((side) => (
+          <div key={side} className={`fighter fighter--${side}`}>
+            {phase === "duel" && duel && (
+              <Bars
+                name={side === "player" ? duel.player_name : duel.enemy_name}
+                hp={view[`${side}_hp`]}
+                mana={view[`${side}_mana`]}
+                shield={view[`${side}_shield`]}
+                side={side}
+              />
+            )}
+            <Wizard side={side} state={states[side]} ref={wiz[side]} />
+            {floaters
+              .filter((f) => f.side === side)
+              .map((f) => (
+                <span key={f.id} className={`floater floater--${f.kind}`}>
+                  {f.text}
+                </span>
+              ))}
+          </div>
+        ))}
+      </div>
+
+      <EffectsLayer onReady={onFxReady} />
+
+      {card && (
+        <div key={card.name} className={`title-card title-card--${card.caster} ${card.power >= 8 ? "title-card--big" : ""}`}>
+          <div className="title-card__name">{card.name}</div>
+          <div className="title-card__line">{card.line}</div>
+        </div>
+      )}
+
+      {phase === "landing" && (
+        <section className="landing">
+          <p className="landing__kicker">A wizard duel refereed by Claude</p>
+          <h1 className="landing__title">Cast anything.</h1>
+          <p className="landing__sub">Type any spell in plain words. The referee decides what it does, and the arena brings it to life.</p>
+          <div className="chips">
+            {EXAMPLES.map((ex) => (
+              <button key={ex.text} className="chip" disabled={busy} onClick={() => startDuel(ex.text)}>
+                <span aria-hidden>{ex.icon}</span> {ex.text}
+              </button>
+            ))}
+          </div>
+          <button className="btn-primary" disabled={busy} onClick={() => startDuel()}>
+            {busy ? "Summoning…" : "Start duel"}
+          </button>
+          {error && <p className="error">{error}</p>}
+        </section>
+      )}
+
+      {phase === "duel" && duel && (
+        <>
+          <div className="hud-top">
+            <span className="turn-pill">{turnLabel}</span>
+            <span className="vs">
+              vs <strong>{duel.enemy_name}</strong>
+            </span>
+          </div>
+
+          {log.length > 0 && (
+            <ol className="log" aria-label="Battle log">
+              {log.slice(0, 6).map((t) => (
+                <li key={t.id}>
+                  <LogLine r={t.player_result} who="You" />
+                  {t.enemy_result && <LogLine r={t.enemy_result} who="Foe" />}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {!over && (
+            <form className="cast-bar" onSubmit={onSubmit}>
+              {busy && <div className="channeling">channeling…</div>}
+              {error && <p className="error">{error}</p>}
+              <div className={`cast-input ${busy ? "cast-input--busy" : ""}`}>
+                <input
+                  value={spell}
+                  onChange={(e) => setSpell(e.target.value)}
+                  maxLength={MAX_SPELL_CHARS}
+                  placeholder="Describe your spell… e.g. a frozen lance of singing icicles"
+                  disabled={busy}
+                  aria-label="Your spell"
+                  autoFocus
+                />
+                <button type="submit" disabled={busy || !spell.trim()}>
+                  Cast
+                </button>
+              </div>
+              <div className="cast-meta">
+                <span>{spell.length} / {MAX_SPELL_CHARS}</span>
+                <span>Stronger spells cost more mana. Be specific!</span>
+              </div>
+            </form>
+          )}
+
+          {over && (
+            <section className="end-screen">
+              <h2 className={`end-screen__title end-screen__title--${duel.status}`}>
+                {duel.status === "won" ? "Victory!" : duel.status === "lost" ? "Defeated…" : "A draw!"}
+              </h2>
+              <p>
+                {duel.status === "won"
+                  ? `${duel.enemy_name} has been magicked into oblivion.`
+                  : duel.status === "lost"
+                    ? `${duel.enemy_name} wins this round. Your spells were valiant.`
+                    : "Both wizards stand, exhausted and slightly singed."}
+              </p>
+              <button className="btn-primary" onClick={() => startDuel()} disabled={busy}>
+                Duel again
+              </button>
+              {error && <p className="error">{error}</p>}
+            </section>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function Bars({ name, hp, mana, shield, side }: { name: string; hp: number; mana: number; shield: number; side: Caster }) {
+  return (
+    <div className={`bars bars--${side}`}>
+      <div className="bars__name">
+        {name}
+        {shield > 0 && <span className="bars__shield">🛡 {shield}</span>}
+      </div>
+      <div className="bar bar--hp" role="meter" aria-label={`${name} health`} aria-valuenow={hp} aria-valuemin={0} aria-valuemax={MAX_HP}>
+        <div className="bar__fill" style={{ width: `${(hp / MAX_HP) * 100}%` }} />
+        <span className="bar__label">{hp} HP</span>
+      </div>
+      <div className="bar bar--mana" role="meter" aria-label={`${name} mana`} aria-valuenow={mana} aria-valuemin={0} aria-valuemax={MAX_MANA}>
+        <div className="bar__fill" style={{ width: `${(mana / MAX_MANA) * 100}%` }} />
+        <span className="bar__label">{mana} mana</span>
+      </div>
+    </div>
+  );
+}
+
+function LogLine({ r, who }: { r: SpellResult; who: string }) {
+  const outcome = r.fizzled
+    ? "fizzled"
+    : r.effect === "heal"
+      ? `+${r.amount} HP`
+      : r.effect === "shield"
+        ? `🛡 +${r.amount}`
+        : `${r.amount} dmg${r.effect === "stun" ? " + stun" : ""}`;
+  return (
+    <div className={`log__line log__line--${r.caster}`}>
+      <span className="log__glyph">{r.visual.glyph}</span>
+      <span className="log__who">{who}</span> <span className="log__name">{r.name}</span>
+      <span className="log__outcome">{outcome}</span>
+    </div>
+  );
+}
